@@ -1,0 +1,8 @@
+{
+  "R_ohm": 100,
+  "C_F": 5e-06,
+  "experimental_frequency_hz": 308.46153846153845,
+  "intersection_voltage_v": 4.688230769230769,
+  "theoretical_frequency_hz": 318.30988618379064,
+  "relative_difference_percent": 3.0939496854225244
+}

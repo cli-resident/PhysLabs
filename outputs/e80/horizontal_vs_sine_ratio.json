@@ -1,0 +1,22 @@
+{
+  "output": "C:\\Users\\grogg\\Downloads\\physics\\outputs\\e80\\horizontal_vs_sine_ratio.png",
+  "xlabel": "$\\sin\\eta_i\\,/\\,\\sin(\\eta_0-\\eta_i)$ (безразмерная величина)",
+  "ylabel": "$B_{\\mathrm{з}}^{\\mathrm{гор}}$, мкТл",
+  "xformat": ".4f",
+  "yformat": ".2f",
+  "series": [
+    {
+      "x": [
+        0.15838444032453627,
+        0.3057306814586604,
+        0.5317094316614788
+      ],
+      "y": [
+        9.5,
+        9.13,
+        3.97
+      ],
+      "line": "solid"
+    }
+  ]
+}

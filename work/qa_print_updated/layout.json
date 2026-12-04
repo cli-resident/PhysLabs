@@ -1,0 +1,158 @@
+[
+  {
+    "page": 1,
+    "name": "e2_chi",
+    "kind": "table",
+    "x_cm": 0.5,
+    "y_cm": 0.5,
+    "width_cm": 18,
+    "height_cm": 5
+  },
+  {
+    "page": 1,
+    "name": "e2_rc",
+    "kind": "table",
+    "x_cm": 0.5,
+    "y_cm": 5.5,
+    "width_cm": 6,
+    "height_cm": 16
+  },
+  {
+    "page": 1,
+    "name": "e2_sine",
+    "kind": "image",
+    "x_cm": 6.5,
+    "y_cm": 5.5,
+    "width_cm": 9.333333333333334,
+    "height_cm": 7
+  },
+  {
+    "page": 1,
+    "name": "e2_lissajous_1",
+    "kind": "image",
+    "x_cm": 6.5,
+    "y_cm": 12.5,
+    "width_cm": 9.333333333333334,
+    "height_cm": 7
+  },
+  {
+    "page": 1,
+    "name": "e2_rc_graph",
+    "kind": "image",
+    "x_cm": 0.5,
+    "y_cm": 21.5,
+    "width_cm": 10.0,
+    "height_cm": 7
+  },
+  {
+    "page": 1,
+    "name": "e2_lissajous_2",
+    "kind": "image",
+    "x_cm": 10.5,
+    "y_cm": 21.5,
+    "width_cm": 9.333333333333334,
+    "height_cm": 7
+  },
+  {
+    "page": 2,
+    "name": "e80_raw",
+    "kind": "table",
+    "x_cm": 0.5,
+    "y_cm": 0.5,
+    "width_cm": 12,
+    "height_cm": 13
+  },
+  {
+    "page": 2,
+    "name": "e80_cal",
+    "kind": "table",
+    "x_cm": 12.5,
+    "y_cm": 0.5,
+    "width_cm": 6,
+    "height_cm": 8
+  },
+  {
+    "page": 2,
+    "name": "e80_scale",
+    "kind": "table",
+    "x_cm": 12.5,
+    "y_cm": 8.5,
+    "width_cm": 4,
+    "height_cm": 4
+  },
+  {
+    "page": 2,
+    "name": "e80_result",
+    "kind": "table",
+    "x_cm": 0.5,
+    "y_cm": 13.5,
+    "width_cm": 12,
+    "height_cm": 4
+  },
+  {
+    "page": 2,
+    "name": "e80_calibration",
+    "kind": "image",
+    "x_cm": 0.5,
+    "y_cm": 17.5,
+    "width_cm": 10.181818181818182,
+    "height_cm": 7
+  },
+  {
+    "page": 2,
+    "name": "e2_lissajous_3",
+    "kind": "image",
+    "x_cm": 10.681818181818182,
+    "y_cm": 17.5,
+    "width_cm": 9.333333333333334,
+    "height_cm": 7
+  },
+  {
+    "page": 3,
+    "name": "vector_10mA",
+    "kind": "image",
+    "x_cm": 0.5,
+    "y_cm": 0.5,
+    "width_cm": 11.30390625,
+    "height_cm": 7,
+    "printed_scale_microtesla_per_cm": 1.1612903225806452
+  },
+  {
+    "page": 3,
+    "name": "vector_40mA",
+    "kind": "image",
+    "x_cm": 0.5,
+    "y_cm": 7.5,
+    "width_cm": 14.26923076923077,
+    "height_cm": 7,
+    "printed_scale_microtesla_per_cm": 3.679838709677419
+  },
+  {
+    "page": 3,
+    "name": "vector_70mA",
+    "kind": "image",
+    "x_cm": 0.5,
+    "y_cm": 14.5,
+    "width_cm": 14.33994053518335,
+    "height_cm": 7,
+    "printed_scale_microtesla_per_cm": 7.323387096774193
+  },
+  {
+    "page": 3,
+    "name": "e2_sine_annotated",
+    "kind": "image",
+    "x_cm": 0.5,
+    "y_cm": 21.5,
+    "width_cm": 10.5,
+    "height_cm": 7
+  },
+  {
+    "page": 3,
+    "name": "e80_horizontal_vs_sine_ratio",
+    "kind": "image",
+    "x_cm": 11.0,
+    "y_cm": 21.5,
+    "width_cm": 9.333333333333334,
+    "height_cm": 7
+  }
+]
