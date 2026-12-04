@@ -7,7 +7,7 @@ from reportlab.lib.units import cm
 import pypdfium2 as pdfium
 
 root=Path(__file__).resolve().parents[1]
-out=root/'outputs/print/O81_E80_E2_figures_A4.pdf'
+out=root/'outputs/print/O81_E80_E2_figures_A4_NO_MARGINS.pdf'
 qa=root/'work/qa_o81_print';qa.mkdir(exist_ok=True)
 items=[]
 for path in sorted((root/'outputs/o81/images').glob('fig_*.png')):
@@ -50,6 +50,8 @@ for i,row in enumerate(rows):
         x+=w
 c.save()
 assert len(manifest)==14
+assert min(a['x_cm'] for a in manifest)==0
+assert all(min(a['y_cm'] for a in manifest if a['page']==p)==0 for p in set(a['page'] for a in manifest))
 assert all(a['x_cm']+a['width_cm']<=21.0001 and a['y_cm']+7<=29.7001 for a in manifest)
 (qa/'layout.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2),encoding='utf-8')
 pdf=pdfium.PdfDocument(str(out));assert len(pdf)==(len(rows)+3)//4
