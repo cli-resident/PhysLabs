@@ -21,14 +21,14 @@ blocks=[]
 for label,path in items:
     im=Image.open(path)
     blocks.append({'label':label,'path':path,'width':7*im.width/im.height})
-    assert blocks[-1]['width']<=20
+    assert blocks[-1]['width']<=21
 # Fixed-height shelves share all horizontal cut lines. Pair blocks where possible.
 pending=sorted(blocks,key=lambda b:b['width'],reverse=True)
 rows=[]
 while pending:
     row=[pending.pop(0)]
     for i,b in enumerate(pending):
-        if row[0]['width']+b['width']<=20:
+        if row[0]['width']+b['width']<=21:
             row.append(pending.pop(i));break
     rows.append(row)
 c=canvas.Canvas(str(out),pagesize=A4)
@@ -38,7 +38,7 @@ width,height=A4
 manifest=[]
 for i,row in enumerate(rows):
     if i and i%4==0:c.showPage()
-    y=.5+(i%4)*7;x=.5
+    y=(i%4)*7;x=0
     for b in row:
         w=b['width']
         c.drawImage(str(b['path']),x*cm,height-(y+7)*cm,width=w*cm,height=7*cm)
@@ -50,7 +50,7 @@ for i,row in enumerate(rows):
         x+=w
 c.save()
 assert len(manifest)==14
-assert all(a['x_cm']+a['width_cm']<=20.5001 and a['y_cm']+7<=28.5001 for a in manifest)
+assert all(a['x_cm']+a['width_cm']<=21.0001 and a['y_cm']+7<=29.7001 for a in manifest)
 (qa/'layout.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2),encoding='utf-8')
 pdf=pdfium.PdfDocument(str(out));assert len(pdf)==(len(rows)+3)//4
 for i,p in enumerate(pdf):
