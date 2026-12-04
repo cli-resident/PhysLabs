@@ -1,11 +1,13 @@
 from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
 import shutil
+import re
 
 root=Path(__file__).resolve().parents[1]
 base=Path(r'C:\Users\grogg\.codex\skills\physics-lab')
 p=base/'SKILL.md'
 s=p.read_text(encoding='utf-8')
+s=re.sub(r'^description: (.+)$',lambda m:'description: >-\n  '+m.group(1),s,count=1,flags=re.M)
 section='''
 ## PDF для печати и вырезания
 
