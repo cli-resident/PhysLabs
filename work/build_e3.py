@@ -68,23 +68,37 @@ ticks(ax,A)
 ticks(ax,B,True)
 ax.legend(fontsize=7.4,loc='center right',bbox_to_anchor=(1,.875),ncol=2,columnspacing=.8,handlelength=1.6,handletextpad=.4,borderpad=.22,framealpha=1)
 save(fig,'curves')
+# Bound the measured intervals with straight lines through the common initial value.
 results=[]
-for t,y,name,label in [(x,10-A,'charge','ε − U, В'),(z,B,'discharge','U, В')]:
-    fig,ax=frame(t,label)
+for t,y,y0,name,label in [(x,10-A,10.,'charge','ε − U, В'),(z,B,B[0],'discharge','U, В')]:
+    tau=(t[-1]-t[0])/np.log(y[0]/y[-1])
+    times=t[t>0]
+    obs=y[t>0]
+    lower=times/np.log(y0/(obs-s))
+    upper=times/np.log(y0/(obs+s))
+    i,j=lower.argmin(),upper.argmax()
+    lo,hi=lower[i],upper[j]
+    err=(hi-lo)/2
+    assert np.all(y0*np.exp(-times/lo)<=obs-s+1e-10)
+    assert np.all(y0*np.exp(-times/hi)>=obs+s-1e-10)
+    assert lo < tau < hi
+    results.append((tau,lo,hi,err,times[i],times[j],obs[i],obs[j]))
+    fig,ax=frame(np.r_[0,times],label)
     ax.set_yscale('log')
-    ax.set_ylim(y[-1]*.87,y[0]*1.14)
-    ticks(ax,y)
-    projections(ax,t,y)
-    ax.errorbar(t,y,yerr=s,fmt='ko-',ms=3,capsize=3,lw=.65,elinewidth=1,label='Опыт ± σᵤ')
-    vals=[]
-    for k,ls,l in [(0,'-','По крайним точкам'),(1,'--','Мин. τ'),(-1,':','Макс. τ')]:
-        u,v=y[0]+k*s,y[-1]-k*s
-        vals.append((t[-1]-t[0])/np.log(u/v))
-        ax.plot([t[0],t[-1]],[u,v],ls,color='k',lw=1,label=l)
+    ax.set_xlim(0,t[-1]+1)
+    ax.set_ylim(y0*np.exp(-t[-1]/lo)*.92,y0*1.12)
+    ticks(ax,np.r_[y0,obs])
+    projections(ax,times,obs)
+    ax.errorbar(times,obs,yerr=s,fmt='ko',ms=3,capsize=2.7,elinewidth=.9,label='Опыт ± σᵤ',zorder=4)
+    for bound,style,caption in [(lo,'-','τ мин.'),(hi,'--','τ макс.')]:
+        ax.plot([0,t[-1]],[y0,y0*np.exp(-t[-1]/bound)],style,color='k',lw=.95,
+                label=caption+' = '+f(bound)+' с')
     ax.legend(loc='upper right',fontsize=7.6,framealpha=1)
     save(fig,name)
-    results.append(vals)
 print(results)
+def summary(k):
+    tau,_,_,err,*_=results[k]
+    return f(tau,1)+'|± '+f(err,1)
 M=72/2.54
 def page(doc):return doc.new_page(width=21*M,height=29.7*M)
 font=pdf.Font(fontfile='C:/Windows/Fonts/arial.ttf')
@@ -98,6 +112,12 @@ def cell(p,i,j,n,txt,h=1):
     for k,line in enumerate(lines):
         y=r.y0+M*h*.5+size*(.35+1.12*(k-(len(lines)-1)/2))
         p.insert_text((r.x0+(r.width-font.text_length(line,fontsize=size))/2,y),line,fontname='arial',fontsize=size)
+def graph_page(doc,names):
+    p=page(doc)
+    for j,name in enumerate(names):
+        r=pdf.Rect(0,j*7*M,16*M,(j+1)*7*M)
+        p.insert_image(r,filename=str(out/(name+'.png')),keep_proportion=False)
+        p.draw_rect(r,width=.65)
 def tables(full):
     doc=pdf.open()
     p=page(doc)
@@ -109,7 +129,7 @@ def tables(full):
             cell(p,label_cols+k,j,1,v)
     cell(p,0,0,7,'Таблица 1. Зарядка      ε = 10 В      Δt = 4 с      C = 2000 мкФ')
     cell(p,7,0,1,'τзар ± Δτзар,|с')
-    cell(p,7,1,1,'25,97|± 0,46' if full else '',6)
+    cell(p,7,1,1,summary(0) if full else '',6)
     for j,k in [(1,0),(4,6)]:
         vals=A[k:k+6]
         pad=['']*(6-len(vals))
@@ -118,7 +138,7 @@ def tables(full):
         band(j+2,'ε − U, В',[f(10-v) if full else '' for v in vals]+pad)
     cell(p,0,7,7,'Таблица 2. Разрядка')
     cell(p,7,7,1,'τраз ± Δτраз,|с')
-    cell(p,7,8,1,'28,95|± 0,71' if full else '',6)
+    cell(p,7,8,1,summary(1) if full else '',6)
     for j,k in enumerate(range(0,len(B),6)):
         band(8+2*j,'Время|разряда t, с',[str(t) for t in z[k:k+6]])
         band(9+2*j,'U, В',[f(v) for v in B[k:k+6]])
@@ -129,14 +149,13 @@ def tables(full):
         for k,value in enumerate([str(j+1),f(v),f(d) if full else '',f(d*d,4) if full else '']):
             cell(p,k,16+j,1,value)
     if full:
-        p=page(doc)
-        for j,name in enumerate(['curves','charge','discharge']):
-            r=pdf.Rect(0,j*7*M,16*M,(j+1)*7*M)
-            p.insert_image(r,filename=str(out/(name+'.png')),keep_proportion=False)
-            p.draw_rect(r,width=.65)
+        graph_page(doc,['curves','charge','discharge'])
     doc.save(out/('E3_'+('processed' if full else 'raw')+'_A4_NO_MARGINS.pdf'),garbage=4,deflate=True)
 tables(False)
 tables(True)
+with pdf.open() as pair:
+    graph_page(pair,['charge','discharge'])
+    pair.save(out/'E3_figures_2_3_A4_NO_MARGINS.pdf',deflate=True)
 
 md=r"""# Э-3. Обработка экспериментальных данных
 
@@ -150,6 +169,8 @@ md=r"""# Э-3. Обработка экспериментальных данны�
 
 [Исходные таблицы с пустыми полями для расчётов](E3_raw_A4_NO_MARGINS.pdf)
 
+[Рисунки 2 и 3 для печати](E3_figures_2_3_A4_NO_MARGINS.pdf)
+
 ## 1. Источники погрешности
 
 Систематические погрешности связаны с градуировкой Δt и разрядкой через вольтметр. Случайные — с длительностью нажатия кнопки и временем срабатывания реле.
@@ -157,6 +178,8 @@ md=r"""# Э-3. Обработка экспериментальных данны�
 Погрешности В7-27 (0,003 В) и В7-16 (0,006 В) малы по сравнению с σᵤ.
 
 ## 2. Погрешность единичного измерения
+
+По данным [таблицы 3 «Повторные измерения»](E3_processed_A4_NO_MARGINS.pdf) для t = 4 с
 
 $$
 \overline{U}=\frac{\sum_{i=1}^{10} U_i}{10}=\frac{14{,}10}{10}=1{,}41\ \text{В}.
@@ -208,9 +231,11 @@ $$
 
 Рисунок 3. Разрядка, Y = U.
 
-В полулогарифмическом масштабе обе кривые близки к прямым. Экспоненциальный закон выполняется приближённо.
+В полулогарифмическом масштабе точки обеих серий лежат примерно на прямых. Это согласуется с экспоненциальным законом. Предельные прямые построены в п. 6.
 
 ## 5. Постоянные времени по формуле (13)
+
+Используем первую и последнюю точки каждой серии из [таблиц 1 и 2](E3_processed_A4_NO_MARGINS.pdf).
 
 $$
 \tau=\frac{t_{\text{к}}-t_{\text{н}}}{\ln(Y_{\text{н}}/Y_{\text{к}})}.
@@ -228,46 +253,56 @@ $$
 
 ## 6. Оценка случайной погрешности
 
-В обеих сериях провести прямую через все интервалы ±σᵤ невозможно. Поэтому Δτ оценена только по крайним точкам.
+По образцу рис. 6 методички проводим две прямые из общей начальной точки при t = 0. Для зарядки Y₀ = ε = 10 В, для разрядки Y₀ = U₀ = 8,17 В.
+
+В расчётах используем неокруглённое значение σᵤ. Выбираем наклоны так, чтобы прямые вплотную ограничивали все отрезки Yᵢ ± σᵤ при tᵢ > 0. Более крутая прямая касается нижней границы и даёт минимальное τ, более пологая — верхней и даёт максимальное τ.
 
 $$
-\tau_{\min,\max}=\frac{t_{\text{к}}-t_{\text{н}}}
-{\ln[(Y_{\text{н}}\pm\sigma_U)/(Y_{\text{к}}\mp\sigma_U)]},
-\qquad \Delta\tau=\frac{\tau_{\max}-\tau_{\min}}{2}.
-$$
-
-**Зарядка**
-
-$$
-\tau_{\min}=\frac{40}{\ln(8{,}5811/1{,}7889)}=25{,}511\ \text{с},
-\quad \tau_{\max}=\frac{40}{\ln(8{,}4989/1{,}8711)}=26{,}430\ \text{с}.
+\tau_{\min}=\min_{i}\frac{t_i}{\ln[Y_0/(Y_i-\sigma_U)]},
+\qquad
+\tau_{\max}=\max_{i}\frac{t_i}{\ln[Y_0/(Y_i+\sigma_U)]}.
 $$
 
 $$
-\Delta\tau_{\text{зар}}=\frac{26{,}430-25{,}511}{2}\approx0{,}46\ \text{с}.
+\Delta\tau=\frac{\tau_{\max}-\tau_{\min}}{2}.
 $$
 
-**Разрядка**
+**Зарядка** (рис. 2). Нижняя граница касается отрезка при 12 с, верхняя — при 40 с.
 
 $$
-\tau_{\min}=\frac{68}{\ln(8{,}2111/0{,}7389)}=28{,}238\ \text{с},
-\quad \tau_{\max}=\frac{68}{\ln(8{,}1289/0{,}8211)}=29{,}661\ \text{с}.
-$$
-
-$$
-\Delta\tau_{\text{раз}}=\frac{29{,}661-28{,}238}{2}\approx0{,}71\ \text{с}.
-$$
-
-## 7. Результат по крайним точкам
-
-$$
-\tau_{\text{зар}}=(25{,}97\pm0{,}46)\ \text{с}.
+\tau_{\min}=\frac{12}{\ln[10/(6{,}04-0{,}0411)]}\approx23{,}483\ \text{с}.
 $$
 
 $$
-\tau_{\text{раз}}=(28{,}95\pm0{,}71)\ \text{с}.
+\tau_{\max}=\frac{40}{\ln[10/(2{,}15+0{,}0411)]}\approx26{,}347\ \text{с}.
 $$
 
-Расхождение двух методов превышает полученные оценки Δτ.
+$$
+\Delta\tau_{\text{зар}}=\frac{26{,}347-23{,}483}{2}\approx1{,}43\ \text{с}.
+$$
+
+**Разрядка** (рис. 3). Нижняя граница касается отрезка при 4 с, верхняя — при 64 с.
+
+$$
+\tau_{\min}=\frac{4}{\ln[8{,}17/(6{,}86-0{,}0411)]}\approx22{,}128\ \text{с}.
+$$
+
+$$
+\tau_{\max}=\frac{64}{\ln[8{,}17/(0{,}91+0{,}0411)]}\approx29{,}759\ \text{с}.
+$$
+
+$$
+\Delta\tau_{\text{раз}}=\frac{29{,}759-22{,}128}{2}\approx3{,}82\ \text{с}.
+$$
+
+## 7. Окончательный результат
+
+$$
+\tau_{\text{зар}}=(26{,}0\pm1{,}4)\ \text{с}.
+$$
+
+$$
+\tau_{\text{раз}}=(28{,}9\pm3{,}8)\ \text{с}.
+$$
 """
 (out/'report.md').write_text(md,encoding='utf8')
