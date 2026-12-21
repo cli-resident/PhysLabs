@@ -28,13 +28,13 @@ def ticks(ax,y,right=False):
         ax.plot([a,b],[p,q],transform=ax.transAxes,clip_on=False,color='k',lw=.48)
         ax.text(c,q,f(v),ha='left' if right else 'right',va='center',transform=ax.transAxes,fontsize=8)
 def frame(t,label):
-    fig,ax=plt.subplots(figsize=(19/2.54,7/2.54))
-    fig.subplots_adjust(left=.101,right=.895,bottom=.18,top=.964)
+    fig,ax=plt.subplots(figsize=(16/2.54,7/2.54))
+    fig.subplots_adjust(left=.115,right=.902,bottom=.18,top=.964)
     ax.set_xticks(t)
     ax.set_xlim(t.min()-1,t.max()+1)
     ax.tick_params(axis='x',labelsize=8,pad=1)
     ax.set_xlabel('t, с',fontsize=9,labelpad=1)
-    ax.set_ylabel(label,fontsize=9,labelpad=32)
+    ax.set_ylabel(label,fontsize=9,labelpad=29)
     ax.tick_params(axis='y',which='both',left=False,labelleft=False)
     ax.grid(True,which='both',color='.87',lw=.4)
     return fig,ax
@@ -50,8 +50,8 @@ for t,y,j,m,l in [(x,A,6.3,'o-','Зарядка'),(z,B,.37*B[0],'s--','Разр�
     ax.errorbar(t[i],y[i],yerr=s,color='k',capsize=3,fmt='none')
     h=np.interp(j,y,t) if i==0 else np.interp(j,y[::-1],t[::-1])
     ax.plot([0,h,h],[j,j,0],'k:',lw=.85)
-    ax.text(4.5,j+.14,f(j,2 if not i else 3)+' В',fontsize=8,ha='center',bbox=dict(fc='white',ec='none',pad=.3))
-    ax.annotate(f(h)+' с',(h,1.1),(h+(-6 if not i else 6),1.1),ha='center',va='center',fontsize=8,arrowprops=dict(arrowstyle='-',lw=.6))
+    ax.text(4.2 if i else 12,j+.16,f(j,2 if not i else 3)+' В',fontsize=8,ha='center',bbox=dict(fc='white',ec='none',pad=.3))
+    ax.annotate(f(h)+' с',(h,1.1),(h+(-7 if not i else 7),1.1),ha='center',va='center',fontsize=8,arrowprops=dict(arrowstyle='-',lw=.6))
 ticks(ax,A)
 ticks(ax,B,True)
 ax.legend(fontsize=8,loc='upper right',framealpha=1)
@@ -90,16 +90,17 @@ def tables(full):
     p=page(doc)
     # Page 6. Wrap long time series without scaling the 2 cm measurement columns.
     def band(j,label,values):
-        cell(p,0,j,2,label)
+        label_cols=7-len(values)
+        cell(p,0,j,label_cols,label)
         for k,v in enumerate(values):
-            cell(p,2+k,j,1,v)
-    cell(p,0,0,8,'Таблица 1. Зарядка      ε = 10 В      Δt = 4 с      C = 2000 мкФ')
-    cell(p,8,0,1,'τзар ± Δτзар,|с')
-    cell(p,8,1,1,'25,97|± 0,46' if full else '',6)
+            cell(p,label_cols+k,j,1,v)
+    cell(p,0,0,7,'Таблица 1. Зарядка      ε = 10 В      Δt = 4 с      C = 2000 мкФ')
+    cell(p,7,0,1,'τзар ± Δτзар,|с')
+    cell(p,7,1,1,'25,97|± 0,46' if full else '',6)
     for j,k in [(1,0),(4,6)]:
         vals=A[k:k+6]
         pad=['']*(6-len(vals))
-        band(j,'Время зарядки t, с',[str(t) for t in x[k:k+6]]+pad)
+        band(j,'Время|зарядки t, с',[str(t) for t in x[k:k+6]]+pad)
         band(j+1,'U, В',[f(v) for v in vals]+pad)
         band(j+2,'ε − U, В',[f(10-v) if full else '' for v in vals]+pad)
     cell(p,0,7,7,'Таблица 2. Разрядка')
@@ -117,7 +118,7 @@ def tables(full):
     if full:
         p=page(doc)
         for j,name in enumerate(['curves','charge','discharge']):
-            r=pdf.Rect(0,j*7*M,19*M,(j+1)*7*M)
+            r=pdf.Rect(0,j*7*M,16*M,(j+1)*7*M)
             p.insert_image(r,filename=str(out/(name+'.png')),keep_proportion=False)
             p.draw_rect(r,width=.65)
     doc.save(out/('E3_'+('processed' if full else 'raw')+'_A4_NO_MARGINS.pdf'),garbage=4,deflate=True)
