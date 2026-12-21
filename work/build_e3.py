@@ -27,6 +27,15 @@ def ticks(ax,y,right=False):
         a,b,c=(1,1.017,1.022) if right else (0,-.017,-.022)
         ax.plot([a,b],[p,q],transform=ax.transAxes,clip_on=False,color='k',lw=.48)
         ax.text(c,q,f(v),ha='left' if right else 'right',va='center',transform=ax.transAxes,fontsize=8)
+
+def projections(ax, x, y, right=False):
+    # Draw to the visible axes even when the lower limit is nonzero or logarithmic.
+    left, right_edge = ax.get_xlim()
+    bottom = ax.get_ylim()[0]
+    style = dict(colors='0.45', linewidths=0.55, linestyles=(0, (2, 2)), zorder=1.7)
+    ax.hlines(y, x, right_edge if right else left, **style)
+    ax.vlines(x, bottom, y, **style)
+
 def frame(t,label):
     fig,ax=plt.subplots(figsize=(16/2.54,7/2.54))
     fig.subplots_adjust(left=.115,right=.902,bottom=.18,top=.964)
@@ -36,7 +45,8 @@ def frame(t,label):
     ax.set_xlabel('t, с',fontsize=9,labelpad=1)
     ax.set_ylabel(label,fontsize=9,labelpad=29)
     ax.tick_params(axis='y',which='both',left=False,labelleft=False)
-    ax.grid(True,which='both',color='.87',lw=.4)
+    ax.grid(True,which='both',color='.91',lw=.4)
+    ax.set_axisbelow(True)
     return fig,ax
 def save(fig,name):
     fig.savefig(out/(name+'.png'),dpi=300)
@@ -47,6 +57,7 @@ ax.set_yticks(np.arange(9))
 for t,y,j,m,l in [(x,A,6.3,'o-','Зарядка'),(z,B,.37*B[0],'s--','Разрядка')]:
     ax.plot(t,y,m,color='k',ms=3,lw=.95,label=l)
     i=int(t[0]==0)
+    projections(ax,t,y,right=bool(i))
     ax.errorbar(t[i],y[i],yerr=s,color='k',capsize=3,fmt='none')
     h=np.interp(j,y,t) if i==0 else np.interp(j,y[::-1],t[::-1])
     ax.plot([0,h,h],[j,j,0],'k:',lw=.85)
@@ -54,14 +65,15 @@ for t,y,j,m,l in [(x,A,6.3,'o-','Зарядка'),(z,B,.37*B[0],'s--','Разр�
     ax.annotate(f(h)+' с',(h,1.1),(h+(-7 if not i else 7),1.1),ha='center',va='center',fontsize=8,arrowprops=dict(arrowstyle='-',lw=.6))
 ticks(ax,A)
 ticks(ax,B,True)
-ax.legend(fontsize=8,loc='upper right',framealpha=1)
+ax.legend(fontsize=7.4,loc='center right',bbox_to_anchor=(1,.875),ncol=2,columnspacing=.8,handlelength=1.6,handletextpad=.4,borderpad=.22,framealpha=1)
 save(fig,'curves')
 results=[]
 for t,y,name,label in [(x,10-A,'charge','ε − U, В'),(z,B,'discharge','U, В')]:
     fig,ax=frame(t,label)
     ax.set_yscale('log')
     ax.set_ylim(y[-1]*.87,y[0]*1.14)
-    ticks(ax,y[::2]); ticks(ax,y[1::2],True)
+    ticks(ax,y)
+    projections(ax,t,y)
     ax.errorbar(t,y,yerr=s,fmt='ko-',ms=3,capsize=3,lw=.65,elinewidth=1,label='Опыт ± σᵤ')
     vals=[]
     for k,ls,l in [(0,'-','По крайним точкам'),(1,'--','Мин. τ'),(-1,':','Макс. τ')]:

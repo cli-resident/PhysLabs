@@ -41,6 +41,16 @@ MARKERS = ["o", "s", "^", "D", "v", "P", "X"]
 LINESTYLES = {"none": "", "solid": "-", "dashed": "--", "dotted": ":", "dashdot": "-."}
 
 
+
+def projections(ax, x, y, right=False):
+    # Draw to the visible axes even when the lower limit is nonzero or logarithmic.
+    left, right_edge = ax.get_xlim()
+    bottom = ax.get_ylim()[0]
+    style = dict(colors='0.45', linewidths=0.55, linestyles=(0, (2, 2)), zorder=1.7)
+    ax.hlines(y, x, right_edge if right else left, **style)
+    ax.vlines(x, bottom, y, **style)
+
+
 def main(spec_path: str) -> None:
     with open(spec_path, "r", encoding="utf-8") as f:
         spec = json.load(f)
@@ -88,7 +98,10 @@ def main(spec_path: str) -> None:
     if len(all_x) > 10:
         ax.tick_params(axis="x", labelrotation=90, labelsize=8)
 
-    ax.grid(True, color="0.85", linewidth=0.6)
+    ax.set_autoscale_on(False)
+    for series in spec["series"]:
+        projections(ax, series["x"], series["y"])
+    ax.grid(True, color="0.91", linewidth=0.4)
     ax.set_axisbelow(True)
 
     handles, labels = ax.get_legend_handles_labels()
