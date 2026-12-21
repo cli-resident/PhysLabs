@@ -1,4 +1,4 @@
-"""Build O-101 from the seven maxima on page 6 of the reference notebook."""
+"""O-101: seven measured maxima, five-point fit displayed by the lab software."""
 from pathlib import Path
 import runpy
 import pymupdf as pdf
@@ -13,17 +13,19 @@ out.mkdir(parents=True,exist_ok=True)
 helper=Path('skills/physics-lab/scripts/plot_bw.py')
 script=next(folder/helper for folder in (root,root/'work/PhysLabs_publish',Path.home()/'.codex') if (folder/helper).exists())
 projections=runpy.run_path(str(script))['projections']
-m=np.arange(-3,4)
-x=np.array([-8.9181,-5.7544,-2.8898,.0145,2.5594,5.5081,8.1677])
+orders=np.arange(-3,4)
+coords=np.array([-8.9181,-5.7544,-2.8898,.0145,2.5594,5.5081,8.1677])
 L,d=400.,.090
-assert m.sum()==0
-A,B=(m@x)/(m@m),x.mean()
-r=x-(A*m+B)
-sA=np.sqrt((r@r)/((len(m)-2)*(m@m)))
+used=np.abs(orders)<=2
+m,x=orders[used],coords[used]
+# Use the values displayed in the Graph X(m) window, including its dA.
+A,B,sA,sB=2.80,-.112,.0265,.0375
+slope,offset=np.polyfit(m,x,1)
+assert (round(slope,2),round(offset,3))==(A,B)
 wave=A*d/L*1e6
 err=sA*d/L*1e6
-coeff,cov=np.polyfit(m,x,1,cov=True)
-np.testing.assert_allclose([A,B,sA],[*coeff,np.sqrt(cov[0,0])])
+relative=100*sA/A
+np.testing.assert_allclose([wave,err,relative],[630,5.9625,.94642857143])
 def f(v,n=4):
     return f'{v:.{n}f}'.replace('.',',').replace('-','−')
 print(A,B,sA,wave,err)
@@ -37,7 +39,7 @@ with pdf.open(root/'outputs/reference-pr1/o101/figures-a4.pdf') as doc:
 
 fig,ax=plt.subplots(figsize=(16/2.54,7/2.54))
 fig.subplots_adjust(left=.16,right=.975,bottom=.19,top=.866)
-ax.set(xlim=(-3.25,3.25),ylim=(-10,10),xlabel='Порядок максимума m',ylabel='Координата $x_m$, мм')
+ax.set(xlim=(-2.3,2.3),ylim=(-6.6,6.6),xlabel='Порядок максимума m',ylabel='Координата $x_m$, мм')
 ax.set_xticks(m)
 ax.set_yticks(x,[f(v) for v in x])
 ax.tick_params(labelsize=8,pad=2)
@@ -45,8 +47,8 @@ ax.set_axisbelow(True)
 ax.grid(True,color='.91',lw=.45)
 projections(ax,m,x)
 ax.plot(m,x,'ko',ms=4,label='Максимумы')
-q=np.array([-3.18,3.18])
-ax.plot(q,A*q+B,'k--',lw=1,label='МНК: $x_m$ = '+f(A)+'m − '+f(abs(B))+' мм')
+q=np.array([-2.25,2.25])
+ax.plot(q,A*q+B,'k--',lw=1,label='МНК: $x_m$ = '+f(A,2)+'m − '+f(abs(B),3)+' мм')
 ax.legend(loc='lower center',bbox_to_anchor=(.5,1.005),ncol=2,fontsize=8,frameon=False,borderaxespad=0)
 fig.savefig(out/'maxima.png',dpi=300)
 plt.close(fig)
@@ -64,13 +66,16 @@ def table(page,full):
         size=min(10.5,(box.width-5)/font.text_length(text,fontsize=1))
         page.insert_text((box.x0+(box.width-font.text_length(text,fontsize=size))/2,box.y0+.5*cm+.35*size),
                          text,fontname='arial',fontsize=size)
-    cell(0,0,'Таблица 1. Координаты максимумов и расчёт по МНК',12)
-    cell(0,1,'L = 400 мм',6)
-    cell(3,1,'d = 0,090 мм',6)
-    rows=[['m','xₘ, мм','m²','m·xₘ, мм','r, мм','r², мм²']]
-    for k,v,u in zip(m,x,r):
-        rows.append([f(k,0),f(v)]+([str(k*k),f(k*v),f(u),f(u*u,6)] if full else ['']*4))
-    rows.append(['Σ']+([f(sum(x)),str(m@m),f(m@x),'0',f(r@r,6)] if full else ['']*5))
+    cell(0,0,'Таблица 1. Координаты максимумов',8)
+    cell(0,1,'L = 400 мм',4)
+    cell(2,1,'d = 0,090 мм',4)
+    rows=[['№ на фото','m','xₘ, мм','В МНК']]
+    for idx,k,v,take in zip([5,4,3,1,2,6,7],orders,coords,used):
+        rows.append([str(idx),f(k,0),f(v),'да' if take else 'нет'])
+    rows+=[['A, мм','B, мм','dA, мм','dB, мм'],
+           [f(A,2),f(B,3),f(sA),f(sB)],
+           ['h, мм','λ, нм','σλ, нм','δλ, %'],
+           [f(A,2),f(wave,0),f(err,2),f(relative,2)] if full else ['']*4]
     for j,row in enumerate(rows,2):
         for i,v in enumerate(row):cell(i,j,v)
 def figures(page,y):
@@ -84,7 +89,7 @@ for mode in ['raw','processed','figures']:
     with pdf.open() as doc:
         page=doc.new_page(width=21*cm,height=29.7*cm)
         if mode!='figures':table(page,mode=='processed')
-        if mode!='raw':figures(page,11 if mode=='processed' else 0)
+        if mode!='raw':figures(page,14 if mode=='processed' else 0)
         doc.save(out/f'O101_{mode}_A4_NO_MARGINS.pdf',deflate=True,garbage=4)
 
 md=r"""# О-101. Обработка экспериментальных данных
@@ -101,85 +106,58 @@ md=r"""# О-101. Обработка экспериментальных данн�
 
 ## 16–18. Координаты максимумов
 
-В [таблице 1 «Координаты максимумов и расчёт по МНК»](O101_processed_A4_NO_MARGINS.pdf) приведены семь максимумов от m = −3 до m = 3. Координаты взяты со [страницы 6 тетради](../reference-pr1/o101/notebook.pdf#page=6). Центральной полосе соответствует m = 0.
+В [таблице 1 «Координаты максимумов»](O101_processed_A4_NO_MARGINS.pdf) приведены все семь измерений. На графике программы использованы пять центральных максимумов от m = −2 до m = 2. Крайние точки m = ±3 в аппроксимацию не вошли.
 
 ## 19. Линейная аппроксимация
 
-![График координаты максимума от порядка](maxima.png)
+![График по пяти центральным максимумам](maxima.png)
 
-Рисунок 2. Зависимость координаты максимума от его порядка. Пунктиром показана прямая, построенная методом наименьших квадратов.
-
-$$
-x_m=Am+B.
-$$
-
-Наклон A равен расстоянию между соседними максимумами, то есть ширине полосы h. Свободный член B учитывает смещение начала отсчёта. Поскольку сумма порядков равна нулю, формулы МНК упрощаются.
+Рисунок 2. Пять экспериментальных точек и прямая по коэффициентам программы.
 
 $$
-A=\frac{\sum m x_m}{\sum m^2}
-=\frac{79{,}2316}{28}=2{,}8297\ \text{мм}.
+x_m=Am+B=(2{,}80m-0{,}112)\ \text{мм}.
 $$
 
-$$
-B=\frac{\sum x_m}{n}=\frac{-1{,}3126}{7}
-\approx-0{,}1875\ \text{мм}.
-$$
+Наклон A равен ширине интерференционной полосы h, поскольку при увеличении порядка на единицу координата максимума изменяется на A. Свободный член B учитывает смещение начала отсчёта.
 
-## 20. Отклонение наклона и длина волны
+## 20. Длина волны
 
-Остаток r — разность измеренной координаты и значения на прямой. Для m = −3
+С графика программы берём наклон и его среднеквадратичное отклонение.
 
 $$
-r_m=x_m-(Am+B),
-$$
-
-$$
-r_{-3}=-8{,}9181-[2{,}8297\cdot(-3)-0{,}1875]
-\approx-0{,}2415\ \text{мм}.
-$$
-
-По [таблице 1](O101_processed_A4_NO_MARGINS.pdf) находим среднеквадратичное отклонение наклона. Число степеней свободы равно n − 2, поскольку определены два коэффициента A и B.
-
-$$
-\sigma_A=\sqrt{\frac{\sum r_m^2}{(n-2)\sum m^2}}
-=\sqrt{\frac{0{,}150009}{5\cdot28}}
-\approx0{,}032734\ \text{мм}.
+A=2{,}80\ \text{мм},\qquad \sigma_A=0{,}0265\ \text{мм}.
 $$
 
 По формуле (12)
 
 $$
 \lambda=\frac{Ad}{L}
-=\frac{2{,}8297\cdot0{,}090}{400}\ \text{мм}
-=636{,}6825\ \text{нм}.
+=\frac{2{,}80\cdot0{,}090}{400}\ \text{мм}
+=0{,}000630\ \text{мм}=630\ \text{нм}.
 $$
 
 ## 21. Погрешность длины волны
 
-При фиксированных d и L учитываем погрешность наклона.
+При фиксированных d и L погрешность длины волны определяется погрешностью наклона.
 
 $$
 \sigma_\lambda=\frac{d}{L}\sigma_A
-=\frac{0{,}090}{400}\cdot0{,}032734\ \text{мм}
-\approx7{,}37\ \text{нм}.
+=\frac{0{,}090}{400}\cdot0{,}0265\ \text{мм}
+=5{,}9625\ \text{нм}\approx6\ \text{нм}.
 $$
 
 $$
 \delta_\lambda=\frac{\sigma_A}{A}\cdot100\%
-=\frac{0{,}032734}{2{,}8297}\cdot100\%
-\approx1{,}16\%.
+=\frac{0{,}0265}{2{,}80}\cdot100\%
+\approx0{,}95\%.
 $$
 
 ## 22. Окончательный результат
 
 $$
-h=(2{,}830\pm0{,}033)\ \text{мм}.
+\lambda=(630\pm6)\ \text{нм}.
 $$
 
-$$
-\lambda=(636{,}7\pm7{,}4)\ \text{нм}.
-$$
-
-**Вывод.** Координаты семи максимумов почти линейно зависят от их порядка, поэтому расстояние между соседними светлыми полосами практически постоянно. По ширине полосы 2,830 мм при L = 400 мм получена длина волны 636,7 нм, что соответствует красному свету. Относительная погрешность по наклону прямой составила 1,16 %.
+**Вывод.** Координаты пяти центральных максимумов почти линейно зависят от порядка, поэтому соседние светлые полосы расположены примерно через 2,80 мм. По этому расстоянию получена длина волны 630 нм, что соответствует красному свету. Относительная погрешность по наклону прямой составила 0,95 %.
 """
 (out/'report.md').write_text(md,encoding='utf8')
