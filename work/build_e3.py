@@ -75,34 +75,45 @@ print(results)
 M=72/2.54
 def page(doc):return doc.new_page(width=21*M,height=29.7*M)
 font=pdf.Font(fontfile='C:/Windows/Fonts/arial.ttf')
-def row(p,j,values):
+def cell(p,i,j,n,txt,h=1):
+    r=pdf.Rect(i*2*M,j*M,(i+n)*2*M,(j+h)*M)
+    p.draw_rect(r,width=.65)
+    if not txt:return
+    lines=txt.split('|')
+    size=min(11,(r.width-4)/max(font.text_length(line,fontsize=1) for line in lines))
     p.insert_font(fontname='arial',fontbuffer=font.buffer)
-    for i,txt in enumerate(values):
-        r=pdf.Rect(i*2*M,j*M,(i+1)*2*M,(j+1)*M)
-        p.draw_rect(r,width=.65)
-        if not txt:continue
-        lines=txt.split('|')
-        size=min(10.5,(r.width-4)/max(font.text_length(line,fontsize=1) for line in lines))
-        for k,line in enumerate(lines):
-            y=r.y0+M*.5+size*(.35+1.12*(k-(len(lines)-1)/2))
-            p.insert_text((r.x0+(r.width-font.text_length(line,fontsize=size))/2,y),line,fontname='arial',fontsize=size)
+    for k,line in enumerate(lines):
+        y=r.y0+M*h*.5+size*(.35+1.12*(k-(len(lines)-1)/2))
+        p.insert_text((r.x0+(r.width-font.text_length(line,fontsize=size))/2,y),line,fontname='arial',fontsize=size)
 def tables(full):
     doc=pdf.open()
     p=page(doc)
-    row(p,0,['Таблица 1','Зарядка','ε = 10 В','Δt = 4 с','C = 2000|мкФ','τзар ± Δτзар,|с','25,97|± 0,46' if full else ''])
+    # Page 6. Wrap long time series without scaling the 2 cm measurement columns.
+    def band(j,label,values):
+        cell(p,0,j,2,label)
+        for k,v in enumerate(values):
+            cell(p,2+k,j,1,v)
+    cell(p,0,0,8,'Таблица 1. Зарядка      ε = 10 В      Δt = 4 с      C = 2000 мкФ')
+    cell(p,8,0,1,'τзар ± Δτзар,|с')
+    cell(p,8,1,1,'25,97|± 0,46' if full else '',6)
     for j,k in [(1,0),(4,6)]:
         vals=A[k:k+6]
         pad=['']*(6-len(vals))
-        row(p,j,['Время|заряда t, с']+[str(t) for t in x[k:k+6]]+pad)
-        row(p,j+1,['U, В']+[f(v) for v in vals]+pad)
-        row(p,j+2,['ε − U, В']+[f(10-v) if full else '' for v in vals]+pad)
-    row(p,7,['Таблица 2','Разрядка','U нач., В|8,17','Δt = 4 с','τраз ± Δτраз,|с','29,10|± 0,82' if full else ''])
+        band(j,'Время зарядки t, с',[str(t) for t in x[k:k+6]]+pad)
+        band(j+1,'U, В',[f(v) for v in vals]+pad)
+        band(j+2,'ε − U, В',[f(10-v) if full else '' for v in vals]+pad)
+    cell(p,0,7,7,'Таблица 2. Разрядка')
+    cell(p,7,7,1,'τраз ± Δτраз,|с')
+    cell(p,7,8,1,'29,10|± 0,82' if full else '',8)
     for j,k in enumerate(range(0,len(B),5)):
-        row(p,8+2*j,['Время|разряда t, с']+[str(t) for t in z[k:k+5]])
-        row(p,9+2*j,['U, В']+[f(v) for v in B[k:k+5]])
-    row(p,16,['Таблица 3|i','Uᵢ, В','Uᵢ − Ū, В','(Uᵢ − Ū)²,|В²'])
+        band(8+2*j,'Время разрядки t, с',[str(t) for t in z[k:k+5]])
+        band(9+2*j,'U, В',[f(v) for v in B[k:k+5]])
+    cell(p,0,16,4,'Таблица 3. Повторные измерения')
+    for k,label in enumerate(['i','Uᵢ, В','Uᵢ − Ū, В','(Uᵢ − Ū)², В²']):
+        cell(p,k,17,1,label)
     for j,(v,d) in enumerate(zip(D,dev)):
-        row(p,17+j,[str(j+1),f(v),f(d) if full else '',f(d*d,4) if full else ''])
+        for k,value in enumerate([str(j+1),f(v),f(d) if full else '',f(d*d,4) if full else '']):
+            cell(p,k,18+j,1,value)
     if full:
         p=page(doc)
         for j,name in enumerate(['curves','charge','discharge']):
