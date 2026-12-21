@@ -1,0 +1,259 @@
+from pathlib import Path
+import numpy as np
+import pymupdf as pdf
+import matplotlib
+matplotlib.use('Agg')
+import matplotlib.pyplot as plt
+root=Path(__file__).resolve().parents[1]
+out=root/'outputs/e3'
+out.mkdir(parents=True,exist_ok=True)
+A=np.array([1.46,2.81,3.96,4.86,5.62,6.25,6.76,7.20,7.56,7.85,8.17])
+B=np.array([A[-1],6.86,6.04,5.22,4.52,3.92,3.40,2.95,2.56,2.26,1.97,1.71,1.51,1.32,1.17,1.02,.91,.78,.69,.60])
+D=np.array([1.42,1.42,1.46,1.48,1.41,1.43,1.39,1.37,1.37,1.35])
+x=np.arange(4,45,4)
+z=np.arange(0,77,4)
+s=D.std(ddof=1)
+dev=D-D.mean()
+def f(v,n=2):return f'{v:.{n}f}'.replace('.',',')
+def ticks(ax,y,right=False):
+    yy=np.sort(y)
+    vals=ax.transAxes.inverted().transform(ax.transData.transform(np.c_[yy*0,yy]))[:,1]
+    pos=vals.copy()
+    for i in range(1,len(pos)):pos[i]=max(pos[i],pos[i-1]+.049)
+    pos[-1]=min(pos[-1],.989)
+    for i in range(len(pos)-2,-1,-1):pos[i]=min(pos[i],pos[i+1]-.049)
+    assert pos[0]>-.01
+    for v,p,q in zip(yy,vals,pos):
+        a,b,c=(1,1.017,1.022) if right else (0,-.017,-.022)
+        ax.plot([a,b],[p,q],transform=ax.transAxes,clip_on=False,color='k',lw=.48)
+        ax.text(c,q,f(v),ha='left' if right else 'right',va='center',transform=ax.transAxes,fontsize=8)
+def frame(t,label):
+    fig,ax=plt.subplots(figsize=(19/2.54,7/2.54))
+    fig.subplots_adjust(left=.101,right=.895,bottom=.18,top=.964)
+    ax.set_xticks(t)
+    ax.set_xlim(t.min()-1,t.max()+1)
+    ax.tick_params(axis='x',labelsize=8,pad=1)
+    ax.set_xlabel('t, с',fontsize=9,labelpad=1)
+    ax.set_ylabel(label,fontsize=9,labelpad=32)
+    ax.tick_params(axis='y',which='both',left=False,labelleft=False)
+    ax.grid(True,which='both',color='.87',lw=.4)
+    return fig,ax
+def save(fig,name):
+    fig.savefig(out/(name+'.png'),dpi=300)
+    plt.close(fig)
+fig,ax=frame(z,'U, В')
+ax.set_ylim(0,8.6)
+ax.set_yticks(np.arange(9))
+for t,y,j,m,l in [(x,A,6.3,'o-','Зарядка'),(z,B,.37*B[0],'s--','Разрядка')]:
+    ax.plot(t,y,m,color='k',ms=3,lw=.95,label=l)
+    i=int(t[0]==0)
+    ax.errorbar(t[i],y[i],yerr=s,color='k',capsize=3,fmt='none')
+    h=np.interp(j,y,t) if i==0 else np.interp(j,y[::-1],t[::-1])
+    ax.plot([0,h,h],[j,j,0],'k:',lw=.85)
+    ax.text(4.5,j+.14,f(j,2 if not i else 3)+' В',fontsize=8,ha='center',bbox=dict(fc='white',ec='none',pad=.3))
+    ax.annotate(f(h)+' с',(h,1.1),(h+(-6 if not i else 6),1.1),ha='center',va='center',fontsize=8,arrowprops=dict(arrowstyle='-',lw=.6))
+ticks(ax,A)
+ticks(ax,B,True)
+ax.legend(fontsize=8,loc='upper right',framealpha=1)
+save(fig,'curves')
+results=[]
+for t,y,name,label in [(x,10-A,'charge','ε − U, В'),(z,B,'discharge','U, В')]:
+    fig,ax=frame(t,label)
+    ax.set_yscale('log')
+    ax.set_ylim(y[-1]*.87,y[0]*1.14)
+    ticks(ax,y[::2]); ticks(ax,y[1::2],True)
+    ax.errorbar(t,y,yerr=s,fmt='ko-',ms=3,capsize=3,lw=.65,elinewidth=1,label='Опыт ± σᵤ')
+    vals=[]
+    for k,ls,l in [(0,'-','По крайним точкам'),(1,'--','Мин. τ'),(-1,':','Макс. τ')]:
+        u,v=y[0]+k*s,y[-1]-k*s
+        vals.append((t[-1]-t[0])/np.log(u/v))
+        ax.plot([t[0],t[-1]],[u,v],ls,color='k',lw=1,label=l)
+    ax.legend(loc='upper right',fontsize=7.6,framealpha=1)
+    save(fig,name)
+    results.append(vals)
+print(results)
+M=72/2.54
+def page(doc):return doc.new_page(width=21*M,height=29.7*M)
+font=pdf.Font(fontfile='C:/Windows/Fonts/arial.ttf')
+def cell(p,i,j,n,txt):
+    r=pdf.Rect(i*2*M,j*M,(i+n)*2*M,(j+1)*M)
+    p.draw_rect(r,width=.65)
+    size=min(11,(r.width-4)/font.text_length(txt,fontsize=1))
+    p.insert_font(fontname='arial',fontbuffer=font.buffer)
+    p.insert_text((r.x0+(r.width-font.text_length(txt,fontsize=size))/2,r.y0+M*.5+size*.35),txt,fontname='arial',fontsize=size)
+def tables(full):
+    doc=pdf.open()
+    p=page(doc)
+    i=0
+    for num,title,data,header in [
+      (1,'Зарядка',[[str(t),f(v)]+([f(10-v)] if full else []) for t,v in zip(x,A)],['t, с','U, В']+(['ε − U, В'] if full else [])),
+      (2,'Разрядка',[[str(t),f(v)] for t,v in zip(z,B)],['t, с','U, В']),
+      (3,'Повторы',[[str(k),f(v)]+([f(d),f(d*d,4)] if full else []) for k,(v,d) in enumerate(zip(D,dev),1)],['i','Uᵢ, В']+(['Uᵢ − Ū, В','(Uᵢ − Ū)², В²'] if full else []))]:
+        n=len(header)
+        cell(p,i,0,n,str(num)+'. '+title)
+        for j,row in enumerate([header]+data,1):
+            for k,txt in enumerate(row):cell(p,i+k,j,1,txt)
+        if num==1:
+            for j,txt in enumerate(['ε = 10 В','Δt = 4 с','C = 2000 мкФ'],16 if full else 13):cell(p,i,j,n,txt)
+        if full and num<3:
+            cell(p,i,len(data)+2,n,'τ граф. = '+('24,39' if num==1 else '27,35')+' с')
+            cell(p,i,len(data)+3,n,'τ по краям, с')
+            cell(p,i,len(data)+4,n,'25,97 ± 0,46' if num==1 else '29,10 ± 0,82')
+        i+=n
+    if full:
+        p=page(doc)
+        for j,name in enumerate(['curves','charge','discharge']):
+            r=pdf.Rect(0,j*7*M,19*M,(j+1)*7*M)
+            p.insert_image(r,filename=str(out/(name+'.png')),keep_proportion=False)
+            p.draw_rect(r,width=.65)
+    doc.save(out/('E3_'+('processed' if full else 'raw')+'_A4_NO_MARGINS.pdf'),garbage=4,deflate=True)
+tables(False)
+tables(True)
+
+def table(cols,rows):
+    return '\n'.join(['| '+' | '.join(cols)+' |','|'+'---:|'*len(cols)]+['| '+' | '.join(r)+' |' for r in rows])
+ta=table(['t, с','U, В','ε − U, В'],[[str(t),f(v),f(10-v)] for t,v in zip(x,A)])
+tb=table(['t, с','U, В'],[[str(t),f(v)] for t,v in zip(z,B)])
+td=table(['i','Uᵢ, В','Uᵢ − Ū, В','(Uᵢ − Ū)², В²'],[[str(k),f(v),f(d),f(d*d,4)] for k,(v,d) in enumerate(zip(D,dev),1)])
+md=r"""# Э-3. Обработка экспериментальных данных
+
+ε = 10 В, Δt = 4 с, C = 2000 мкФ. Время t = mΔt, где m — число нажатий «Запуск».
+
+**Таблица 1. Зарядка**
+
+Для первой точки ε − U = 10 − 1,46 = 8,54 В.
+
+@A@
+
+Графически τзар = 24,39 с. По крайним точкам τзар = (25,97 ± 0,46) с.
+
+**Таблица 2. Разрядка**
+
+За U₀ принято последнее напряжение зарядки 8,17 В. Отсчёт времени начинается заново.
+
+@B@
+
+Графически τраз = 27,35 с. По крайним точкам τраз = (29,10 ± 0,82) с.
+
+**Таблица 3. Повторные измерения после одного цикла зарядки**
+
+@D@
+
+## 1. Источники погрешности
+
+Систематические погрешности связаны с градуировкой интервала Δt и частичной разрядкой через вольтметр. Случайный разброс вызван изменением длительности нажатия кнопки и времени срабатывания реле.
+
+На диапазоне 10 В паспортные погрешности В7-27 и В7-16 по методичке равны 0,003 и 0,006 В соответственно. Обе меньше полученного σᵤ, поэтому для этих приборов инструментальной погрешностью пренебрегаем.
+
+## 2. Погрешность единичного измерения
+
+$$
+\overline{U}=\frac{\sum_{i=1}^{10} U_i}{10}=\frac{14{,}10}{10}=1{,}41\ \text{В}.
+$$
+
+Для первого измерения отклонение равно 1,42 − 1,41 = 0,01 В, его квадрат равен 0,0001 В².
+
+$$
+\sigma_U=\sqrt{\frac{\sum_{i=1}^{10}(U_i-\overline{U})^2}{10-1}}
+=\sqrt{\frac{0{,}0152}{9}}=0{,}0411\ \text{В}.
+$$
+
+## 3. Графическое определение постоянных времени
+
+![Рисунок 1. Зарядка и разрядка](curves.png)
+
+Рисунок 1. Слева подписаны напряжения зарядки, справа — разрядки. При t = 4 с отмечены интервалы длиной 2σᵤ = 0,0822 В.
+
+Уровни для зарядки и разрядки равны 0,63ε = 6,30 В и 0,37U₀ = 3,0229 В. Оба пересечения лежат между 24 и 28 с. На отрезке между соседними точками используем линейную интерполяцию.
+
+$$
+t_* = t_1+(t_2-t_1)\frac{U_*-U_1}{U_2-U_1}.
+$$
+
+$$
+\tau_{\text{зар}}=24+4\frac{6{,}30-6{,}25}{6{,}76-6{,}25}=24{,}39\ \text{с}.
+$$
+
+$$
+\tau_{\text{раз}}=24+4\frac{3{,}40-3{,}0229}{3{,}40-2{,}95}=27{,}35\ \text{с}.
+$$
+
+## 4. Проверка экспоненциальной зависимости
+
+На логарифмической оси отмечены значения напряжений в вольтах. Для каждой точки показан интервал ±σᵤ. Штриховая и пунктирная прямые построены по крайним точкам по п. 6.
+
+![Рисунок 2. Зарядка](charge.png)
+
+Рисунок 2. Зарядка в полулогарифмическом масштабе, Y = ε − U.
+
+![Рисунок 3. Разрядка](discharge.png)
+
+Рисунок 3. Разрядка в полулогарифмическом масштабе, Y = U.
+
+Обе зависимости близки к прямым в полулогарифмическом масштабе. Отклонения от прямых систематически превышают σᵤ на части интервала. Экспоненциальный закон выполняется приближённо.
+
+## 5. Постоянные времени по формуле (13)
+
+Для первой и последней точек каждого графика
+
+$$
+\tau=\frac{t_{\text{к}}-t_{\text{н}}}{\ln(Y_{\text{н}}/Y_{\text{к}})}.
+$$
+
+$$
+\tau_{\text{зар}}=\frac{44-4}{\ln(8{,}54/1{,}83)}=25{,}97\ \text{с}.
+$$
+
+$$
+\tau_{\text{раз}}=\frac{76-0}{\ln(8{,}17/0{,}60)}=29{,}10\ \text{с}.
+$$
+
+Значения выше графических на 1,58 с при зарядке и на 1,75 с при разрядке.
+
+## 6. Оценка случайной погрешности
+
+Прямой, пересекающей все интервалы ±σᵤ, нет ни для одной серии. Например, при зарядке в середине интервала (24 с) нижняя граница прямых через крайние интервалы равна √((8,54 − 0,0411)·(1,83 − 0,0411)) = 3,899 В. Верхняя граница опыта равна 3,75 + 0,0411 = 3,791 В.
+
+Поэтому оценим только влияние разброса двух крайних точек на формулу (13). Для наиболее крутого наклона берём верхний конец первого интервала и нижний конец последнего, для наиболее пологого — наоборот.
+
+$$
+\tau_{\min,\max}=\frac{t_{\text{к}}-t_{\text{н}}}
+{\ln[(Y_{\text{н}}\pm\sigma_U)/(Y_{\text{к}}\mp\sigma_U)]},
+\qquad \Delta\tau=\frac{\tau_{\max}-\tau_{\min}}{2}.
+$$
+
+**Зарядка**
+
+$$
+\tau_{\min}=\frac{40}{\ln(8{,}5811/1{,}7889)}=25{,}511\ \text{с},
+\quad \tau_{\max}=\frac{40}{\ln(8{,}4989/1{,}8711)}=26{,}430\ \text{с}.
+$$
+
+$$
+\Delta\tau_{\text{зар}}=\frac{26{,}430-25{,}511}{2}\approx0{,}46\ \text{с}.
+$$
+
+**Разрядка**
+
+$$
+\tau_{\min}=\frac{76}{\ln(8{,}2111/0{,}5589)}=28{,}282\ \text{с},
+\quad \tau_{\max}=\frac{76}{\ln(8{,}1289/0{,}6411)}=29{,}921\ \text{с}.
+$$
+
+$$
+\Delta\tau_{\text{раз}}=\frac{29{,}921-28{,}282}{2}\approx0{,}82\ \text{с}.
+$$
+
+## 7. Результат по крайним точкам
+
+$$
+\tau_{\text{зар}}=(25{,}97\pm0{,}46)\ \text{с}.
+$$
+
+$$
+\tau_{\text{раз}}=(29{,}10\pm0{,}82)\ \text{с}.
+$$
+
+Погрешности учитывают только разброс крайних измерений. Расхождение двух методов превышает эти оценки.
+"""
+(out/'report.md').write_text(md.replace('@A@',ta).replace('@B@',tb).replace('@D@',td),encoding='utf8')
