@@ -20,7 +20,6 @@ idx, current, b, phi, eta, diff = np.array(rows).T
 assert np.array_equal(idx, np.arange(1,13)) and np.all(eta+diff == 90)
 x = np.sin(np.deg2rad(diff))/np.sin(np.deg2rad(eta))
 ticks = np.unique(x)
-mean = 7.535e-3  # Table 3 mean in mT, for the reference line only
 fig, ax = plt.subplots(figsize=(16/2.54, 7/2.54), dpi=300)
 fig.subplots_adjust(left=.139, right=.965, bottom=.233, top=.96)
 ax.set(xlim=(0,60), ylim=(0,.46))
@@ -40,9 +39,7 @@ ax.set_ylabel(r'$B_{\mathrm{Г}}$, мТл', fontsize=10,labelpad=2)
 ax.set_axisbelow(True)
 ax.grid(color='.89', linewidth=.45)
 projections(ax, x, b)
-ax.plot(x,b,'ko-',lw=.9, ms=3.6, label='Данные таблицы 1')
-ax.plot([0,60],[0,60*mean],'k--',lw=1, label=r'Расчёт при $\overline{B}_{\mathrm{з}}^{\mathrm{гор}}=7{,}535$ мкТл')
-ax.legend(loc='upper left',bbox_to_anchor=(0,.93),fontsize=8,frameon=True,framealpha=1,edgecolor='none')
+ax.plot(x,b,'ko-',lw=.9, ms=3.6)
 png = out/'coil_vs_sine_ratio.png'
 fig.savefig(png,facecolor='white')
 plt.close(fig)
