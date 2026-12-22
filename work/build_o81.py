@@ -147,13 +147,17 @@ def graphs(p,start,names):
         box=pdf.Rect(0,y*cm,16*cm,(y+7)*cm)
         p.insert_image(box,filename=str(out/(name+'.png')),keep_proportion=False)
         p.draw_rect(box,width=.6)
-for mode in ['raw','processed','figures']:
+for mode in ['raw','processed','figures','standing']:
     with pdf.open() as doc:
-        if mode=='figures':
+        if mode=='standing':
+            graphs(page(doc),0,['standing'])
+        elif mode=='figures':
             graphs(page(doc),0,['standing','tunnel','absorption'])
         else:
             p=tables(doc,mode=='processed')
-            if mode=='processed':graphs(p,14,['tunnel','absorption'])
+            if mode=='processed':
+                graphs(p,14,['tunnel','absorption'])
+                graphs(page(doc),0,['standing'])
         doc.save(out/f'O81_{mode}_A4_NO_MARGINS.pdf',deflate=True,garbage=4)
 
 md=r"""# О-81. Обработка экспериментальных данных
@@ -167,6 +171,8 @@ md=r"""# О-81. Обработка экспериментальных данны
 > Лист 1 · [Исходная таблица](O81_raw_A4_NO_MARGINS.pdf#page=1) · [Заполненная таблица](O81_processed_A4_NO_MARGINS.pdf#page=1)
 
 Соседние минимумы напряжения наблюдаются при 352 мм (1,20 В) и 368 мм (1,17 В). Между ними при 360 мм напряжение достигает 1,60 В.
+
+[График 1. Стоячая волна — отдельный лист для печати](O81_standing_A4_NO_MARGINS.pdf)
 
 ![Напряжение на приёмнике в зависимости от координаты](standing.png)
 
